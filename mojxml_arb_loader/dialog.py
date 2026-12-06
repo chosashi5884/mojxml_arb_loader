@@ -36,7 +36,7 @@ dialog.py  ―  MOJ任意座標変換ローダー  図郭別GCP/変換パラメ�
 
 import os
 
-from PyQt5.QtWidgets import (
+from qgis.PyQt.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QLineEdit, QPushButton, QComboBox,
     QListWidget, QListWidgetItem, QAbstractItemView, QFileDialog,
@@ -47,8 +47,8 @@ from PyQt5.QtWidgets import (
     QRadioButton, QButtonGroup, QHeaderView,
     QGraphicsItem, QToolTip, QSizePolicy, QScrollArea
 )
-from PyQt5.QtCore import Qt, QPointF
-from PyQt5.QtGui import (
+from qgis.PyQt.QtCore import Qt, QPointF
+from qgis.PyQt.QtGui import (
     QColor, QPen, QBrush, QPolygonF, QFont, QPainter, QCursor
 )
 
@@ -60,14 +60,14 @@ try:
         QgsTextFormat
     )
     from qgis.gui import QgsProjectionSelectionWidget
-    from qgis.PyQt.QtCore import QVariant
-    # QGIS 3.36+ では QgsField(name, QVariant.String) が非推奨になり
-    # QgsField(name, QMetaType.Type.QString) が推奨される。
-    # 両バージョンに対応するため互換ラッパーを用意する。
-    try:
+    # QgsField の型指定: QGIS 3.38+ / 4.x では QMetaType.Type、
+    # それ未満(3.16〜3.36)では QVariant を使う。
+    from qgis.core import Qgis
+    if Qgis.QGIS_VERSION_INT >= 33800:
         from qgis.PyQt.QtCore import QMetaType
         _STR_TYPE = QMetaType.Type.QString
-    except (ImportError, AttributeError):
+    else:
+        from qgis.PyQt.QtCore import QVariant
         _STR_TYPE = QVariant.String
     QGIS_AVAILABLE = True
     QGIS_CRS_WIDGET = True
@@ -310,10 +310,10 @@ class FixedPointItem(QGraphicsEllipseItem):
 
         self._label_item = None   # GCP登録時に表示する点番ラベル
 
-        self.setFlag(QGraphicsItem.ItemIsSelectable, True)
-        self.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         self.setPos(scene_x, scene_y)
-        self.setCursor(QCursor(Qt.PointingHandCursor))
+        self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.setToolTip(f"筆界点: {point_id}\nクリックでGCP登録")
         self._refresh()
 
@@ -354,7 +354,7 @@ class FixedPointItem(QGraphicsEllipseItem):
                 self._label_item = None
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             self.parent_dialog.on_point_clicked(self)
         super().mousePressEvent(event)
 
@@ -369,7 +369,7 @@ class FixedLabelItem(QGraphicsSimpleTextItem):
         f.setBold(bold)
         self.setFont(f)
         self.setBrush(QBrush(QColor(color)))
-        self.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         # setPos はシーン座標。ItemIgnoresTransformations では
         # boudingRect() がスクリーンピクセル単位になるため
         # "scene_x - br.width()/2" はズーム時に座標系が混在してズレる。
@@ -388,10 +388,10 @@ class PreviewCanvas(QGraphicsView):
         super().__init__(parent)
         self._scene = QGraphicsScene(self)
         self.setScene(self._scene)
-        self.setRenderHint(QPainter.Antialiasing)
-        self.setDragMode(QGraphicsView.ScrollHandDrag)
-        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setBackgroundBrush(QBrush(QColor(C_CANVAS)))
         self._zoom = 0
 
@@ -403,7 +403,7 @@ class PreviewCanvas(QGraphicsView):
     def fit(self):
         r = self._scene.itemsBoundingRect()
         if not r.isEmpty():
-            self.fitInView(r.adjusted(-20, -20, 20, 20), Qt.KeepAspectRatio)
+            self.fitInView(r.adjusted(-20, -20, 20, 20), Qt.AspectRatioMode.KeepAspectRatio)
 
     def wheelEvent(self, event):
         f = 1.15 if event.angleDelta().y() > 0 else 1.0 / 1.15
@@ -426,8 +426,8 @@ class GCPTableWidget(QTableWidget):
         super().__init__(0, 4, parent)
         self.setHorizontalHeaderLabels(self.HEADERS)
         hh = self.horizontalHeader()
-        hh.setSectionResizeMode(QHeaderView.Stretch)
-        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setAlternatingRowColors(True)
         self.setMinimumHeight(110)
 
@@ -437,7 +437,7 @@ class GCPTableWidget(QTableWidget):
         self.insertRow(row)
         for col, val in enumerate([str(row + 1), str(pid)]):
             item = QTableWidgetItem(val)
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             item.setBackground(QBrush(QColor('#edf2f9')))
             item.setForeground(QBrush(QColor(C_TEXT)))
             self.setItem(row, col, item)
@@ -505,13 +505,13 @@ class MOJXMLDialog(QDialog):
         title.setObjectName("lbl_title")
         root.addWidget(title)
 
-        main_h = QSplitter(Qt.Horizontal)
+        main_h = QSplitter(Qt.Orientation.Horizontal)
         main_h.setChildrenCollapsible(False)
         root.addWidget(main_h, stretch=1)
 
         main_h.addWidget(self._build_left())
 
-        right_v = QSplitter(Qt.Vertical)
+        right_v = QSplitter(Qt.Orientation.Vertical)
         right_v.setChildrenCollapsible(False)
         right_v.addWidget(self._build_canvas_panel())
         right_v.addWidget(self._build_gcp_area())
@@ -567,7 +567,7 @@ class MOJXMLDialog(QDialog):
         ]):
             lb = QLabel(cap)
             lb.setObjectName("lbl_sub")
-            lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            lb.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             w2.setStyleSheet("font-weight: bold;")
             gg.addWidget(lb, i, 0)
             gg.addWidget(w2, i, 1)
@@ -584,9 +584,9 @@ class MOJXMLDialog(QDialog):
         lb_o = QLabel("大字 :")
         lb_o.setObjectName("lbl_sub")
         lb_o.setFixedWidth(44)
-        lb_o.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        lb_o.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.combo_oaza = QComboBox()
-        self.combo_oaza.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.combo_oaza.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.combo_oaza.currentTextChanged.connect(self._on_oaza_changed)
         row_oaza.addWidget(lb_o)
         row_oaza.addWidget(self.combo_oaza)
@@ -598,9 +598,9 @@ class MOJXMLDialog(QDialog):
         lb_k = QLabel("小字 :")
         lb_k.setObjectName("lbl_sub")
         lb_k.setFixedWidth(44)
-        lb_k.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        lb_k.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.combo_koaza = QComboBox()
-        self.combo_koaza.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.combo_koaza.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.combo_koaza.currentTextChanged.connect(self._on_koaza_changed)
         row_k.addWidget(lb_k)
         row_k.addWidget(self.combo_koaza)
@@ -616,7 +616,7 @@ class MOJXMLDialog(QDialog):
         av.addWidget(lb_ch)
 
         self.list_chiban = QListWidget()
-        self.list_chiban.setSelectionMode(QAbstractItemView.MultiSelection)
+        self.list_chiban.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
         self.list_chiban.setAlternatingRowColors(True)
         self.list_chiban.setMinimumHeight(120)
         av.addWidget(self.list_chiban)
@@ -695,7 +695,7 @@ class MOJXMLDialog(QDialog):
         self.zg_tab_widget.currentChanged.connect(self._on_zg_tab_changed)
         placeholder = QLabel("  ポリゴン表示後に各図郭のタブが表示されます")
         placeholder.setObjectName("lbl_sub")
-        placeholder.setAlignment(Qt.AlignCenter)
+        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.zg_tab_widget.addTab(placeholder, "（図郭なし）")
         gv.addWidget(self.zg_tab_widget, stretch=1)
 
@@ -710,7 +710,7 @@ class MOJXMLDialog(QDialog):
         lb_crs = QLabel("出力 CRS :")
         lb_crs.setObjectName("lbl_sub")
         lb_crs.setFixedWidth(70)
-        lb_crs.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        lb_crs.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         crs_row.addWidget(lb_crs)
 
         if QGIS_CRS_WIDGET:
@@ -799,7 +799,7 @@ class MOJXMLDialog(QDialog):
 
         # 区切り線
         sep = QFrame()
-        sep.setFrameShape(QFrame.HLine)
+        sep.setFrameShape(QFrame.Shape.HLine)
         sep.setStyleSheet(f"color: {C_INFO_BD};")
         tv.addWidget(sep)
 
@@ -856,7 +856,7 @@ class MOJXMLDialog(QDialog):
         if not path:
             return
         try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             self.parser.load_file(path)
         except Exception as e:
             QApplication.restoreOverrideCursor()
@@ -925,7 +925,7 @@ class MOJXMLDialog(QDialog):
             return
         chiban_list = [it.text() for it in sel]
         try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             self._draw_polygons(oaza, koaza, chiban_list)
         except Exception as e:
             QMessageBox.critical(self, "表示エラー", str(e))
@@ -1204,7 +1204,6 @@ class MOJXMLDialog(QDialog):
         if not self.zg_states:
             self.lbl_zg_status.setText("")
             self.btn_add_layer.setEnabled(False)
-            self.btn_export.setEnabled(False)
             return
 
         done = [s for s in self.zg_states if s.transform_func is not None]
@@ -1251,13 +1250,13 @@ class MOJXMLDialog(QDialog):
             ans = QMessageBox.question(
                 self, "未変換の図郭あり",
                 f"図郭 {undone} は変換未実行です。\n変換済みの図郭のみ追加しますか？",
-                QMessageBox.Yes | QMessageBox.Cancel
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
             )
-            if ans != QMessageBox.Yes:
+            if ans != QMessageBox.StandardButton.Yes:
                 return
 
         try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             # 市町村名 + 大字名 [+ 小字名] + 地番リスト
             muni  = self.parser.meta.get('市区町村名', '地図')
             oaza  = getattr(self, '_draw_oaza',  '')

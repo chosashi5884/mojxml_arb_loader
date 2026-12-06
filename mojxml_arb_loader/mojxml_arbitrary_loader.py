@@ -23,9 +23,12 @@ MOJ任意座標変換ローダー QGISプラグインメインクラス
 
 import os
 
-from PyQt5.QtWidgets import QAction
-from PyQt5.QtGui import QIcon
-from PyQt5.QtCore import QCoreApplication, Qt
+from qgis.PyQt.QtGui import QIcon
+try:
+    from qgis.PyQt.QtGui import QAction      # Qt6 (QGIS 4.x)
+except ImportError:
+    from qgis.PyQt.QtWidgets import QAction  # Qt5 (QGIS 3.x)
+from qgis.PyQt.QtCore import QCoreApplication, Qt
 
 
 class MOJXMLArbitraryLoader:
@@ -78,7 +81,7 @@ class MOJXMLArbitraryLoader:
             iface=self.iface,
             parent=self.iface.mainWindow()
         )
-        self.dialog.setWindowModality(Qt.NonModal)
+        self.dialog.setWindowModality(Qt.WindowModality.NonModal)
         self.dialog.show()
         self.dialog.raise_()
         self.dialog.activateWindow()

@@ -1318,14 +1318,11 @@ class MOJXMLDialog(QDialog):
 
             qgs_pts = []
             for disp_x, disp_y in coords:
-                try:
-                    # plane_X = 北方向(ユーザーがXとして入力)
-                    # plane_Y = 東方向(ユーザーがYとして入力)
-                    plane_X, plane_Y = state.transform_func(disp_x, disp_y)
-                    # QgsPointXY(x=東, y=北)
-                    qgs_pts.append(QgsPointXY(plane_Y, plane_X))
-                except Exception:
-                    continue
+                # plane_X = 北方向(ユーザーがXとして入力)
+                # plane_Y = 東方向(ユーザーがYとして入力)
+                plane_X, plane_Y = state.transform_func(disp_x, disp_y)
+                # QgsPointXY(x=東, y=北)
+                qgs_pts.append(QgsPointXY(plane_Y, plane_X))
 
             if len(qgs_pts) < 4:
                 continue

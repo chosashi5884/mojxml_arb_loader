@@ -16,6 +16,8 @@
 import re
 from xml.etree.ElementTree import XMLParser   # nosec: this IS the security wrapper
 from xml.etree.ElementTree import ParseError  # nosec
+# 出力(シリアライズ)専用。パース処理は下の fromstring() のみを使用する
+from xml.etree.ElementTree import tostring, register_namespace  # nosec
 
 from . import DTDForbidden, EntitiesForbidden, ExternalReferenceForbidden
 

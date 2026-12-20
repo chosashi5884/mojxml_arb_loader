@@ -29,7 +29,6 @@ import io
 import os
 import sys
 import importlib.util
-from xml.etree import ElementTree as ET
 
 # 同梱の defusedxml (vendor/) を importlib で直接読み込む
 # sys.path を操作せず、ファイルパスを直接指定することで
@@ -54,9 +53,10 @@ def _load_vendored_defusedxml():
     sys.modules['defusedxml.ElementTree'] = mod_et
     spec_et.loader.exec_module(mod_et)
 
-    return mod_et.fromstring
+    return mod_et
 
-_safe_fromstring = _load_vendored_defusedxml()
+_dx = _load_vendored_defusedxml()
+_safe_fromstring = _dx.fromstring
 
 
 NS_MOJ = 'http://www.moj.go.jp/MINJI/tizuxml'
@@ -109,7 +109,7 @@ class MOJXMLParser:
                     raw = zf.read(xml_name)
                     try:
                         root = _safe_fromstring(raw)
-                    except ET.ParseError as e:
+                    except _dx.ParseError as e:
                         raise ValueError(f"XML解析エラー: {e}")
 
                     coord_sys_elem = root.find(_t(NS_MOJ, '座標系'))
@@ -130,7 +130,7 @@ class MOJXMLParser:
                 raw = f.read()
             try:
                 root = _safe_fromstring(raw)
-            except ET.ParseError as e:
+            except _dx.ParseError as e:
                 raise ValueError(f"XML解析エラー: {e}")
 
             coord_sys_elem = root.find(_t(NS_MOJ, '座標系'))
@@ -518,7 +518,7 @@ class MOJXMLParser:
                         except (ValueError, TypeError):
                             pass
 
-        ET.register_namespace('', NS_MOJ)
-        ET.register_namespace('zmn', NS_ZMN)
-        ET.register_namespace('xsi', 'http://www.w3.org/2001/XMLSchema-instance')
-        return ET.tostring(root, encoding='UTF-8', xml_declaration=True)
+        _dx.register_namespace('', NS_MOJ)
+        _dx.register_namespace('zmn', NS_ZMN)
+        _dx.register_namespace('xsi', 'http://www.w3.org/2001/XMLSchema-instance')
+        return _dx.tostring(root, encoding='UTF-8', xml_declaration=True)
